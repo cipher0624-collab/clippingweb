@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { calendarConfigured, clockAt, dateParts, freeBusy, googleToken, localDateTime, settings, validTimeZone } from '../../lib/booking';
+import { rateLimit, requestAddress } from '../../lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function GET(request: NextRequest) {
+  const limit = rateLimit(`availability:${requestAddress(request)}`, 60, 60 * 1000);
+  if (!limit.allowed) return NextResponse.json({ error: 'Too many calendar requests. Please try again shortly.' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } });
   const cfg = settings();
   const zone = request.nextUrl.searchParams.get('timeZone') || cfg.timeZone;
   if (!validTimeZone(zone)) return NextResponse.json({ error: 'Choose a valid timezone.' }, { status: 400 });
